@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jellyfin plugins</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 44rem; margin: 3rem auto; padding: 0 1rem; color: #1d2433; }
+  code { background: #eef1f6; padding: .15rem .35rem; border-radius: 4px; word-break: break-all; }
+  li { margin: .3rem 0; }
+</style>
+</head>
+<body>
+<h1>Jellyfin plugins</h1>
+<p>A plugin repository for Jellyfin servers. In Jellyfin open
+<b>Dashboard → Plugins → Repositories</b>, add this URL and install from the catalogue:</p>
+<p><code id="url">manifest.json</code></p>
+<ul id="plugins"></ul>
+<p><a href="https://github.com/DevLn737/jellyfin-plugins">Source, releases and instructions</a></p>
+<script>
+  const url = new URL("manifest.json", location.href).href;
+  document.getElementById("url").textContent = url;
+  fetch(url).then(r => r.json()).then(list => {
+    for (const p of list) {
+      const li = document.createElement("li");
+      const v = p.versions[0];
+      li.textContent = `${p.name} ${v.version} (Jellyfin ${v.targetAbi}): ${p.description}`;
+      document.getElementById("plugins").append(li);
+    }
+  });
+</script>
+</body>
+</html>

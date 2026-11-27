@@ -1,0 +1,169 @@
+name: Plugins
+
+# Builds and tests every plugin under plugins/, installs them all from a local
+# copy of the repository on a throwaway stock Jellyfin, and on main:
+#   1. releases each plugin version that has no release yet
+#      (tag <slug>-v<version>: the zip, its record and SHA256SUMS, signed with
+#      minisign when the MINISIGN_SECRET_KEY secret is set);
+#   2. rebuilds manifest.json from all releases and publishes it on GitHub
+#      Pages: https://<owner>.github.io/<repo>/manifest.json
+# A released version is never rebuilt: raise the version to ship a change
+# (the check job fails a change that forgets to).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugins-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  check:
+    name: Versions raised for changed plugins
+    runs-on: ubuntu-24.04
+    outputs:
+      plugins: ${{ steps.list.outputs.plugins }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: list
+        run: echo "plugins=$(python3 scripts/plugins.py list)" >> "$GITHUB_OUTPUT"
+      - name: Check versions
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: |
+          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]] || ! git rev-parse -q --verify "$BASE^{commit}" >/dev/null; then
+            echo "Nothing to compare with"; exit 0
+          fi
+          python3 scripts/plugins.py check-bumps "$BASE"
+
+  build:
+    name: Build ${{ matrix.plugin }}
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        plugin: ${{ fromJSON(needs.check.outputs.plugins) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build and test
+        run: python3 scripts/plugins.py build "${{ matrix.plugin }}" dist
+      - name: Smoke test on stock Jellyfin
+        run: |
+          test=$(jq -r '.smokeTest // empty' "plugins/${{ matrix.plugin }}/plugin.json")
+          if [[ -n "$test" ]]; then "$test" ".work/${{ matrix.plugin }}/out"; else echo "No smoke test"; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.plugin }}
+          path: dist/
+          retention-days: 30
+
+  repository:
+    name: Install all from the repository on stock Jellyfin
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+      - run: scripts/repository-test.sh dist
+
+  release:
+    name: Release new versions
+    needs: repository
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      HAS_KEY: ${{ secrets.MINISIGN_SECRET_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+      - name: Install minisign
+        if: env.HAS_KEY == 'true'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends minisign
+      - name: Create missing releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: |
+          cd dist
+          for record in *.json; do
+            tag=$(jq -r .tag "$record"); file=$(jq -r .file "$record")
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "$tag is already released"; continue
+            fi
+            dir="release-$tag"; mkdir "$dir"; cp "$file" "$record" "$dir/"
+            (cd "$dir" && sha256sum "$file" > SHA256SUMS)
+            if [[ -n "$SECRET_KEY" ]]; then
+              minisign -R -s <(printf '%s\n' "$SECRET_KEY") -p "$dir/minisign.pub"
+              for f in "$file" SHA256SUMS; do
+                minisign -S -s <(printf '%s\n' "$SECRET_KEY") -m "$dir/$f" -t "file:$f"
+              done
+            fi
+            notes=$(jq -r '"\(.changelog)\n\nJellyfin \(.targetAbi) and newer. Install from the catalogue: see the README.\n\nSHA-256 `\(.sha256)`"' "$record")
+            gh release create "$tag" "$dir"/* --target "$GITHUB_SHA" \
+              --title "$(jq -r '"\(.slug) \(.version)"' "$record")" --notes "$notes"
+          done
+
+  pages:
+    name: Publish manifest.json
+    needs: release
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Manifest from all releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p records site
+          gh release list --limit 1000 --json tagName,isDraft -q '.[] | select(.isDraft | not) | .tagName' |
+            while read -r tag; do
+              gh release download "$tag" -p '*_*.json' -D records --clobber
+              # The newest release's key (the list is newest first).
+              if [[ ! -s site/minisign.pub ]] && gh release download "$tag" -p minisign.pub -D keys --clobber 2>/dev/null; then
+                cp keys/minisign.pub site/minisign.pub
+              fi
+            done
+          python3 scripts/plugins.py manifest \
+            --releases-url "https://github.com/${GITHUB_REPOSITORY}/releases/download" records/*.json \
+            > site/manifest.json
+          jq -e 'length > 0' site/manifest.json >/dev/null
+          cat site/manifest.json
+          cp site-template/* site/
+          touch site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

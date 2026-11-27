@@ -1,0 +1,14 @@
+{
+  "guid": "75234109-bd2e-4b2b-9ee5-3c0943aac752",
+  "name": "Room Members",
+  "description": "Shows SyncPlay group members each other's playback position and ping.",
+  "overview": "Used by Jellyfin Desktop Next to show where everyone in a watch-together room is.",
+  "owner": "DevLn737",
+  "category": "General",
+  "version": "1.0.0.0",
+  "targetAbi": "12.2.0.0",
+  "changelog": "GET /RoomMembers for Jellyfin Desktop Next rooms.",
+  "project": "plugins/room-members/Jellyfin.Plugin.RoomMembers",
+  "files": ["Jellyfin.Plugin.RoomMembers.dll"],
+  "smokeTest": "plugins/room-members/smoke-test.sh"
+}

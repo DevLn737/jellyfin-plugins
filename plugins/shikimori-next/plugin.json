@@ -1,0 +1,18 @@
+{
+  "guid": "42730b4b-b30e-45dc-bee0-8f351eadb690",
+  "name": "Shikimori Next",
+  "description": "Adds metadata for anime tv and movies",
+  "overview": "Metadata provider for Shikimori. A fork of the Shikimori plugin with its own name; replaces it, do not install both.",
+  "owner": "DevLn737",
+  "category": "Anime",
+  "version": "6.1.0.0",
+  "targetAbi": "12.2.0.0",
+  "changelog": "Jellyfin 12.2 build under its own name and GUID. Provider name, saved Shikimori IDs and settings stay as in the Shikimori plugin.",
+  "source": {
+    "repository": "DevLn737/jellyfin-plugin-shikimori",
+    "commit": "85b9eaff56437181f88540ee58e59840e8938575"
+  },
+  "project": "Jellyfin.Plugin.Shikimori",
+  "tests": "Jellyfin.Plugin.Shikimori.Tests",
+  "files": ["Jellyfin.Plugin.Shikimori.dll", "Newtonsoft.Json.dll"]
+}
