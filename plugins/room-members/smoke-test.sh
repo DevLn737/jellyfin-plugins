@@ -34,6 +34,9 @@ trap cleanup EXIT
 cleanup
 log "starting $IMAGE with the plugin"
 $DOCKER run -d --name "$NAME" -p "127.0.0.1:${PORT}:8096" "$IMAGE" >/dev/null
+# Let the first start finish writing /config: a restart in the middle of it
+# leaves an empty logging.default.json and the server never comes up again.
+wait_for "the first start" 120 "curl -fsS $URL/System/Info/Public"
 $DOCKER exec "$NAME" mkdir -p /config/plugins/RoomMembers_1.0.0.0
 $DOCKER cp "$PLUGIN_DIR/Jellyfin.Plugin.RoomMembers.dll" "$NAME:/config/plugins/RoomMembers_1.0.0.0/"
 $DOCKER restart "$NAME" >/dev/null
