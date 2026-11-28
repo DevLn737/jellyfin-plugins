@@ -31,8 +31,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 PLUGINS = ROOT / "plugins"
 # plugin.json fields shown in the catalogue; the rest describe the build.
 CATALOGUE = ("guid", "name", "description", "overview", "owner", "category")
-# Files under plugins/<slug>/ that do not change what is built.
-NOT_BUILD_INPUT = {"README.md"}
+# Files under plugins/<slug>/ that do not change what is built (docs, tests).
+NOT_BUILD_INPUT = {"README.md", "smoke-test.sh"}
 
 
 def plugin(slug):
