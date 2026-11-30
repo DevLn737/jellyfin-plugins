@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Join a room in Jellyfin Desktop Next</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; color: #1d2433; }
+  a.button { display: inline-block; background: #3a63d8; color: #fff; padding: .6rem 1.1rem; border-radius: 8px; text-decoration: none; font-weight: 600; }
+  .muted { color: #5b6476; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<!--
+  The "Join" button of a Discord status from Jellyfin Desktop Next links here:
+  join.html#server=<server id>&room=<SyncPlay group id>. The ids are after "#",
+  so they never reach this site's server; the page only hands them to the app
+  (jellyfin-desktop-next://join?server=...&room=...). No address, no token.
+-->
+<div id="ok" hidden>
+  <h1>Join the room</h1>
+  <p>Someone invited you to watch together in <b>Jellyfin Desktop Next</b>.</p>
+  <p><a class="button" id="open" href="#">Open in Jellyfin Desktop Next</a></p>
+  <p class="muted">The app opens the room when you are signed in to the same Jellyfin server.
+  If nothing happens, install the app from
+  <a href="https://github.com/DevLn737/jellyfin-desktop-next/releases">its releases</a>
+  (Windows: the MSI; Linux: the AppImage, added to the system with a tool such as Gear Lever or
+  AppImageLauncher, so the link reaches it), then press the button again.</p>
+  <hr>
+  <h2 lang="ru">Войти в комнату</h2>
+  <p lang="ru">Вас пригласили смотреть вместе в <b>Jellyfin Desktop Next</b>. Нажмите кнопку выше:
+  приложение откроет комнату, если вы вошли на тот же сервер Jellyfin. Если ничего не происходит,
+  установите приложение (Windows: MSI; Linux: AppImage, добавленный в систему, например, через
+  Gear Lever или AppImageLauncher) и нажмите кнопку ещё раз.</p>
+</div>
+<div id="bad" hidden>
+  <h1>This link is incomplete</h1>
+  <p>It should come from the "Join" button of a Discord status. / Ссылка неполная: она должна
+  вести сюда с кнопки «Войти» в статусе Discord.</p>
+</div>
+<script>
+  const params = new URLSearchParams(location.hash.slice(1));
+  const id = /^[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}$/;
+  const server = params.get("server") || "";
+  const room = params.get("room") || "";
+  if (id.test(server) && id.test(room)) {
+    const target = "jellyfin-desktop-next://join?server=" + encodeURIComponent(server) +
+                   "&room=" + encodeURIComponent(room);
+    document.getElementById("open").href = target;
+    document.getElementById("ok").hidden = false;
+    // Once, at once: browsers ask before they open an app.
+    location.href = target;
+  } else {
+    document.getElementById("bad").hidden = false;
+  }
+</script>
+</body>
+</html>
