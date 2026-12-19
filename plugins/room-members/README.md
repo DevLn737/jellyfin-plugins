@@ -34,7 +34,7 @@ CI runs both on every change (`.github/workflows/plugins.yml`).
 ## Install by hand
 
 1. Stop Jellyfin.
-2. In the server's configuration folder, create `plugins/RoomMembers_1.0.0.0/`
+2. In the server's configuration folder, create `plugins/RoomMembers_1.1.0.0/`
    and put `Jellyfin.Plugin.RoomMembers.dll` in it. The configuration folder is
    `/config` in the official Docker image, `/var/lib/jellyfin` for the Linux
    packages and `C:\ProgramData\Jellyfin\Server` on Windows.
@@ -51,11 +51,17 @@ To remove it, delete that folder and restart Jellyfin.
   "Members": [
     { "UserName": "bob", "DeviceName": "bob-pc", "Client": "Jellyfin Web", "IsSelf": false,
       "PingMs": 137, "IsBuffering": false, "ItemId": "dfbdd60520686993a1b71d532794ed80",
-      "PositionTicks": 1250000000, "IsPaused": true,
+      "PositionTicks": 1250000000, "ReportedPositionTicks": 1250000000, "IsPaused": true,
       "PositionUpdatedUtc": "2026-11-26T09:30:50.9530588Z" }
   ]
 }
 ```
 
 Null fields are left out (members that play nothing have no `ItemId`,
-`PositionTicks` or `PositionUpdatedUtc`).
+`PositionTicks`, `ReportedPositionTicks` or `PositionUpdatedUtc`).
+
+`ReportedPositionTicks` is the position the client itself reported at
+`PositionUpdatedUtc`: where a playing member is now is that plus the time
+since. `PositionTicks` is the server's own copy, which the server moves on by a
+second every second between reports, so it must not be aged again (1.0.0.0
+had only this one, and the app counted the time twice).
