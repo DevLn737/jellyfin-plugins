@@ -5,9 +5,9 @@
   "overview": "Used by Jellyfin Desktop Next to show where everyone in a watch-together room is.",
   "owner": "DevLn737",
   "category": "General",
-  "version": "1.0.0.0",
+  "version": "1.1.0.0",
   "targetAbi": "12.2.0.0",
-  "changelog": "GET /RoomMembers for Jellyfin Desktop Next rooms.",
+  "changelog": "ReportedPositionTicks: the position a member last reported, to go with PositionUpdatedUtc. Fixes members' positions jumping a few seconds ahead and back in Jellyfin Desktop Next.",
   "project": "plugins/room-members/Jellyfin.Plugin.RoomMembers",
   "files": ["Jellyfin.Plugin.RoomMembers.dll"],
   "smokeTest": "plugins/room-members/smoke-test.sh"

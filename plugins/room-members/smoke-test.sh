@@ -37,8 +37,8 @@ $DOCKER run -d --name "$NAME" -p "127.0.0.1:${PORT}:8096" "$IMAGE" >/dev/null
 # Let the first start finish writing /config: a restart in the middle of it
 # leaves an empty logging.default.json and the server never comes up again.
 wait_for "the first start" 120 "curl -fsS $URL/System/Info/Public"
-$DOCKER exec "$NAME" mkdir -p /config/plugins/RoomMembers_1.0.0.0
-$DOCKER cp "$PLUGIN_DIR/Jellyfin.Plugin.RoomMembers.dll" "$NAME:/config/plugins/RoomMembers_1.0.0.0/"
+$DOCKER exec "$NAME" mkdir -p /config/plugins/RoomMembers_1.1.0.0
+$DOCKER cp "$PLUGIN_DIR/Jellyfin.Plugin.RoomMembers.dll" "$NAME:/config/plugins/RoomMembers_1.1.0.0/"
 $DOCKER restart "$NAME" >/dev/null
 wait_for "the server" 120 "curl -fsS $URL/System/Info/Public"
 $DOCKER exec "$NAME" bash -euc '
@@ -85,8 +85,15 @@ echo "$answer" | jq -e --arg g "$group" '(.GroupId | gsub("-";"")) == ($g | gsub
   || fail "group or member count"
 echo "$answer" | jq -e '.Members[] | select(.UserName == "alice") | .IsSelf == true and .PingMs == 42 and .PositionTicks == null' >/dev/null \
   || fail "alice's own entry"
-echo "$answer" | jq -e '.Members[] | select(.UserName == "bob") | .IsSelf == false and .PingMs == 137 and .PositionTicks == 1250000000 and .IsPaused == true and .PositionUpdatedUtc != null and .DeviceName == "bob-pc"' >/dev/null \
+echo "$answer" | jq -e '.Members[] | select(.UserName == "bob") | .IsSelf == false and .PingMs == 137 and .PositionTicks == 1250000000 and .ReportedPositionTicks == 1250000000 and .IsPaused == true and .PositionUpdatedUtc != null and .DeviceName == "bob-pc"' >/dev/null \
   || fail "bob's entry"
+
+log "bob plays on: the server moves his position, the reported one stays"
+api POST /Sessions/Playing/Progress bob-pc "$bob" "{\"ItemId\":\"$item\",\"PositionTicks\":1300000000,\"IsPaused\":false}" >/dev/null
+sleep 4
+answer=$(api GET /RoomMembers alice-pc "$alice")
+echo "$answer" | jq -e '.Members[] | select(.UserName == "bob") | .IsPaused == false and .ReportedPositionTicks == 1300000000 and .PositionTicks >= 1320000000' >/dev/null \
+  || fail "bob's reported position while playing: $answer"
 
 log "carol, outside the group, sees nothing of it"
 api GET /RoomMembers carol-pc "$carol" | jq -e '.GroupId == null and (.Members | length) == 0' >/dev/null \

@@ -82,6 +82,7 @@ public class RoomMembersController : ControllerBase
                 PositionTicks = session?.NowPlayingItem is null ? null : state?.PositionTicks,
                 IsPaused = state?.IsPaused ?? true,
                 PositionUpdatedUtc = session?.NowPlayingItem is null ? null : session.LastPlaybackCheckIn,
+                ReportedPositionTicks = session?.NowPlayingItem is null ? null : session.LastPlaybackCheckInPositionTicks,
             });
         }
 
@@ -202,12 +203,23 @@ public class RoomMemberDto
     /// <summary>Gets or sets the item the member plays, if any.</summary>
     public Guid? ItemId { get; set; }
 
-    /// <summary>Gets or sets the member's last reported position.</summary>
+    /// <summary>
+    /// Gets or sets the member's position as the server holds it. Between the
+    /// client's reports the server moves it on by itself, a second at a time,
+    /// so it is not the position at <see cref="PositionUpdatedUtc"/>.
+    /// </summary>
     public long? PositionTicks { get; set; }
+
+    /// <summary>
+    /// Gets or sets the position the client itself reported at
+    /// <see cref="PositionUpdatedUtc"/>; add the time since then to get where
+    /// a playing member is now.
+    /// </summary>
+    public long? ReportedPositionTicks { get; set; }
 
     /// <summary>Gets or sets a value indicating whether the member was paused at that report.</summary>
     public bool IsPaused { get; set; }
 
-    /// <summary>Gets or sets when the position was reported (server time, UTC).</summary>
+    /// <summary>Gets or sets when the client last reported its position (server time, UTC).</summary>
     public DateTime? PositionUpdatedUtc { get; set; }
 }
